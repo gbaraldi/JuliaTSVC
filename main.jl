@@ -15,10 +15,15 @@ function get_array_types()
     end
 end
 
+# Argument types of the (first) method of `func`, handling `where` clauses
+function method_argtypes(func)
+    method_sig = methods(func)[1].sig
+    return [Base.rewrap_unionall(t, method_sig) for t in Base.unwrap_unionall(method_sig).parameters[2:end]]
+end
+
 #Check if the function is compatible with the array type
 function is_array_type_compatible(func, ArrayType)
-    method_sig = methods(func)[1].sig
-    argtypes = method_sig.parameters[2:end]
+    argtypes = method_argtypes(func)
     for argtype in argtypes
         if (argtype <: AbstractArray) && !(ArrayType <: argtype)
             return false
@@ -27,12 +32,10 @@ function is_array_type_compatible(func, ArrayType)
     return true
 end
 
+# `Base.Experimental.Const` is only defined for `Array`, skip `_const` variants for
+# all other array types (e.g. `Memory`)
 function should_skip_test(func_name::String, ArrayType)
-    if VERSION >= v"1.11"
-        return ArrayType == Memory && contains(func_name, "_const")
-    else
-        return false
-    end
+    return contains(func_name, "_const") && !(ArrayType <: Array)
 end
 
 
@@ -42,13 +45,15 @@ function get_all_functions(mod::Module)
 end
 # Simple type signature function
 function get_type_signature(func, T, ArrayType)
-    method_sig = methods(func)[1].sig
-    argtypes = method_sig.parameters[2:end]
+    argtypes = method_argtypes(func)
     concrete_types = []
     for argtype in argtypes
         if !(argtype <: AbstractArray) && isconcretetype(argtype)
             #scalar
             push!(concrete_types, argtype)
+        elseif !(argtype <: AbstractArray) && T <: argtype
+            # abstract scalar (e.g. `::Number`): use the element type
+            push!(concrete_types, T)
         elseif argtype <: AbstractArray && ArrayType <: argtype
             push!(concrete_types, ArrayType{T})
         else
@@ -76,9 +81,9 @@ function build_args_for_function(func, T, ArrayType)
     for type in type_sig
         if type <: AbstractArray
             if type <: AbstractMatrix
-                push!(args, ArrayType{T}(undef, DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE))
+                push!(args, fill!(ArrayType{T}(undef, DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE), one(T)))
             else
-                push!(args, ArrayType{T}(undef, DEFAULT_VECTOR_SIZE))
+                push!(args, fill!(ArrayType{T}(undef, DEFAULT_VECTOR_SIZE), one(T)))
             end
         else
             if type <: Int
@@ -190,7 +195,6 @@ function analyze_vectorization()
                     if should_skip_test(string(func), ArrayType) || is_array_type_compatible(func, ArrayType) == false
                         continue
                     end
-                    test_function(func, T, ArrayType)
                     total_tests += 1
 
                     try
