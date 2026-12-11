@@ -1034,7 +1034,7 @@ function s128_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     j = 0
     @aliasscope for i in 1:div(length(a), 2)
         k = j + 1
-        a[i] = Const(b)[k] - Const(d)[i]
+        a[i] = b[k] - Const(d)[i]
         j = k + 1
         b[k] = a[i] + Const(c)[k]
     end
@@ -1064,7 +1064,7 @@ function s128_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     j = 0
     @aliasscope @inbounds for i in 1:div(length(a), 2)
         k = j + 1
-        a[i] = Const(b)[k] - Const(d)[i]
+        a[i] = b[k] - Const(d)[i]
         j = k + 1
         b[k] = a[i] + Const(c)[k]
     end
@@ -1864,7 +1864,7 @@ function s1213_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d:
     checkbounds(c, 2:length(a)-1)
     checkbounds(d, 2:length(a)-1)
     @aliasscope for i in 2:length(a)-1
-        a[i] = Const(b)[i-1] + Const(c)[i]
+        a[i] = b[i-1] + Const(c)[i]
         b[i] = a[i+1] * Const(d)[i]
     end
     return nothing
@@ -1888,7 +1888,7 @@ function s1213_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractV
     checkbounds(c, 2:length(a)-1)
     checkbounds(d, 2:length(a)-1)
     @aliasscope @inbounds for i in 2:length(a)-1
-        a[i] = Const(b)[i-1] + Const(c)[i]
+        a[i] = b[i-1] + Const(c)[i]
         b[i] = a[i+1] * Const(d)[i]
     end
     return nothing
@@ -2390,7 +2390,7 @@ function s241_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     checkbounds(d, 1:length(d))
 
     @aliasscope for i in 1:length(a)-1
-        a[i] = Const(b)[i] * Const(c)[i] * Const(d)[i]
+        a[i] = b[i] * Const(c)[i] * Const(d)[i]
         b[i] = a[i] * a[i+1] * Const(d)[i]
     end
     return nothing
@@ -2416,7 +2416,7 @@ function s241_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     checkbounds(d, 1:length(d))
 
     @aliasscope @inbounds for i in 1:length(a)-1
-        a[i] = Const(b)[i] * Const(c)[i] * Const(d)[i]
+        a[i] = b[i] * Const(c)[i] * Const(d)[i]
         b[i] = a[i] * a[i+1] * Const(d)[i]
     end
     return nothing
@@ -2495,7 +2495,7 @@ function s243_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     checkbounds(e, 1:length(e))
 
     @aliasscope for i in 1:length(a)-1
-        a[i] = Const(b)[i] + Const(c)[i] * Const(d)[i]
+        a[i] = b[i] + Const(c)[i] * Const(d)[i]
         b[i] = a[i] + Const(d)[i] * Const(e)[i]
         a[i] = b[i] + a[i+1] * Const(d)[i]
     end
@@ -2525,7 +2525,7 @@ function s243_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     checkbounds(e, 1:length(e))
 
     @aliasscope @inbounds for i in 1:length(a)-1
-        a[i] = Const(b)[i] + Const(c)[i] * Const(d)[i]
+        a[i] = b[i] + Const(c)[i] * Const(d)[i]
         b[i] = a[i] + Const(d)[i] * Const(e)[i]
         a[i] = b[i] + a[i+1] * Const(d)[i]
     end
@@ -2554,8 +2554,8 @@ function s244_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     checkbounds(d, 1:length(d))
 
     @aliasscope for i in 1:length(a)-1
-        a[i] = Const(b)[i] + Const(c)[i] * Const(d)[i]
-        b[i] = Const(c)[i] + Const(b)[i]
+        a[i] = b[i] + Const(c)[i] * Const(d)[i]
+        b[i] = Const(c)[i] + b[i]
         a[i+1] = b[i] + a[i+1] * Const(d)[i]
     end
     return nothing
@@ -2582,8 +2582,8 @@ function s244_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     checkbounds(d, 1:length(d))
 
     @aliasscope @inbounds for i in 1:length(a)-1
-        a[i] = Const(b)[i] + Const(c)[i] * Const(d)[i]
-        b[i] = Const(c)[i] + Const(b)[i]
+        a[i] = b[i] + Const(c)[i] * Const(d)[i]
+        b[i] = Const(c)[i] + b[i]
         a[i+1] = b[i] + a[i+1] * Const(d)[i]
     end
     return nothing
@@ -2772,7 +2772,7 @@ function s1251_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d:
     checkbounds(e, 1:length(e))
 
     @aliasscope for i in 1:length(a)
-        s = Const(b)[i] + Const(c)[i]
+        s = b[i] + Const(c)[i]
         b[i] = a[i] + Const(d)[i]
         a[i] = s * Const(e)[i]
     end
@@ -2802,7 +2802,7 @@ function s1251_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractV
     checkbounds(e, 1:length(e))
 
     @aliasscope @inbounds for i in 1:length(a)
-        s = Const(b)[i] + Const(c)[i]
+        s = b[i] + Const(c)[i]
         b[i] = a[i] + Const(d)[i]
         a[i] = s * Const(e)[i]
     end
@@ -2817,7 +2817,7 @@ function s2251(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::Abstr
     checkbounds(d, 1:length(d))
     checkbounds(e, 1:length(e))
 
-    s = 0.0
+    s = zero(eltype(b)) + zero(eltype(c))
     for i in 1:length(a)
         a[i] = s * e[i]
         s = b[i] + c[i]
@@ -2833,10 +2833,10 @@ function s2251_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d:
     checkbounds(d, 1:length(d))
     checkbounds(e, 1:length(e))
 
-    s = 0.0
+    s = zero(eltype(b)) + zero(eltype(c))
     @aliasscope for i in 1:length(a)
         a[i] = s * Const(e)[i]
-        s = Const(b)[i] + Const(c)[i]
+        s = b[i] + Const(c)[i]
         b[i] = a[i] + Const(d)[i]
     end
     return nothing
@@ -2849,7 +2849,7 @@ function s2251_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector,
     checkbounds(d, 1:length(d))
     checkbounds(e, 1:length(e))
 
-    s = 0.0
+    s = zero(eltype(b)) + zero(eltype(c))
     @inbounds for i in 1:length(a)
         a[i] = s * e[i]
         s = b[i] + c[i]
@@ -2865,10 +2865,10 @@ function s2251_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractV
     checkbounds(d, 1:length(d))
     checkbounds(e, 1:length(e))
 
-    s = 0.0
+    s = zero(eltype(b)) + zero(eltype(c))
     @aliasscope @inbounds for i in 1:length(a)
         a[i] = s * Const(e)[i]
-        s = Const(b)[i] + Const(c)[i]
+        s = b[i] + Const(c)[i]
         b[i] = a[i] + Const(d)[i]
     end
     return nothing
@@ -2936,7 +2936,7 @@ function s252(a::AbstractArray, b::AbstractArray, c::AbstractArray)
     checkbounds(a, 1:length(a))
     checkbounds(b, 1:length(a))
     checkbounds(c, 1:length(a))
-    t = 0.0
+    t = zero(eltype(b)) * zero(eltype(c))
     for i in 1:length(a)
         s = b[i] * c[i]
         a[i] = s + t
@@ -2949,7 +2949,7 @@ function s252_const(a::AbstractArray, b::AbstractArray, c::AbstractArray)
     checkbounds(a, 1:length(a))
     checkbounds(b, 1:length(a))
     checkbounds(c, 1:length(a))
-    t = 0.0
+    t = zero(eltype(b)) * zero(eltype(c))
     @aliasscope for i in 1:length(a)
         s = Const(b)[i] * Const(c)[i]
         a[i] = s + t
@@ -2962,7 +2962,7 @@ function s252_inbounds(a::AbstractArray, b::AbstractArray, c::AbstractArray)
     checkbounds(a, 1:length(a))
     checkbounds(b, 1:length(a))
     checkbounds(c, 1:length(a))
-    t = 0.0
+    t = zero(eltype(b)) * zero(eltype(c))
     @inbounds for i in 1:length(a)
         s = b[i] * c[i]
         a[i] = s + t
@@ -2975,7 +2975,7 @@ function s252_inbounds_const(a::AbstractArray, b::AbstractArray, c::AbstractArra
     checkbounds(a, 1:length(a))
     checkbounds(b, 1:length(a))
     checkbounds(c, 1:length(a))
-    t = 0.0
+    t = zero(eltype(b)) * zero(eltype(c))
     @aliasscope @inbounds for i in 1:length(a)
         s = Const(b)[i] * Const(c)[i]
         a[i] = s + t
@@ -3283,7 +3283,7 @@ function s258(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::Abstra
     checkbounds(d, 1:n)
     checkbounds(e, 1:n)
     checkbounds(aa, 1, 1:n)
-    s = 0.0
+    s = zero(eltype(d)) * zero(eltype(d))
     for i in 1:n
         if a[i] > 0.0
             s = d[i] * d[i]
@@ -3303,7 +3303,7 @@ function s258_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     checkbounds(d, 1:n)
     checkbounds(e, 1:n)
     checkbounds(aa, 1, 1:n)
-    s = 0.0
+    s = zero(eltype(d)) * zero(eltype(d))
     @aliasscope for i in 1:n
         if Const(a)[i] > 0.0
             s = Const(d)[i] * Const(d)[i]
@@ -3323,7 +3323,7 @@ function s258_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector, 
     checkbounds(d, 1:n)
     checkbounds(e, 1:n)
     checkbounds(aa, 1, 1:n)
-    s = 0.0
+    s = zero(eltype(d)) * zero(eltype(d))
     @inbounds for i in 1:n
         if a[i] > 0.0
             s = d[i] * d[i]
@@ -3343,7 +3343,7 @@ function s258_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     checkbounds(d, 1:n)
     checkbounds(e, 1:n)
     checkbounds(aa, 1, 1:n)
-    s = 0.0
+    s = zero(eltype(d)) * zero(eltype(d))
     @aliasscope @inbounds for i in 1:n
         if Const(a)[i] > 0.0
             s = Const(d)[i] * Const(d)[i]
@@ -3621,7 +3621,7 @@ function s274_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::
     @aliasscope for i in 1:length(a)
         a[i] = Const(c)[i] + Const(e)[i] * Const(d)[i]
         if a[i] > 0.0
-            b[i] = a[i] + Const(b)[i]
+            b[i] = a[i] + b[i]
         else
             a[i] = Const(d)[i] * Const(e)[i]
         end
@@ -3655,7 +3655,7 @@ function s274_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     @aliasscope @inbounds for i in 1:length(a)
         a[i] = Const(c)[i] + Const(e)[i] * Const(d)[i]
         if a[i] > 0.0
-            b[i] = a[i] + Const(b)[i]
+            b[i] = a[i] + b[i]
         else
             a[i] = Const(d)[i] * Const(e)[i]
         end
