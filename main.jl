@@ -102,32 +102,80 @@ function test_function(func, T, ArrayType)
     func(args...)
 end
 
-function is_vectorized(llvm_ir::String)
-    ir_lower = lowercase(llvm_ir)
+# A vector type with at least 2 lanes, e.g. `<4 x double>` or `<vscale x 2 x i64>`.
+const VECTOR_TYPE = r"<(?:vscale x )?(\d+) x [^>]+>"
+has_vector_value(line) = any(m -> parse(Int, m[1]) >= 2, eachmatch(VECTOR_TYPE, line))
 
-    # Check for vector types (e.g., <4 x double>, <8 x float>, <2 x i64>)
-    vector_type_pattern = r"<\d+\s+x\s+\w+>"
-    has_vector_types = occursin(vector_type_pattern, ir_lower)
+# Split the body of each function in the module into basic blocks: a vector of
+# `(label, lines)` per function, in the order they are printed.
+function basic_blocks(llvm_ir::AbstractString)
+    functions = Vector{Vector{Tuple{String,Vector{String}}}}()
+    blocks = nothing
+    for line in eachsplit(llvm_ir, '\n')
+        if startswith(line, "define ")
+            blocks = [("", String[])]
+        elseif blocks !== nothing
+            if startswith(line, "}")
+                push!(functions, blocks)
+                blocks = nothing
+            elseif (m = match(r"^([\w.\-\"$]+):", line)) !== nothing
+                push!(blocks, (strip(m[1], '"'), String[]))
+            elseif startswith(line, ' ')
+                push!(last(blocks)[2], line)
+            end
+        end
+    end
+    return functions
+end
 
-    # Check for vector instructions
-    vector_instructions = [
-        "shufflevector", "extractelement", "insertelement",
-        "llvm.vector", "llvm.masked", "llvm.vp.",
-        "llvm.experimental.vector", "llvm.loop.vectorize"
-    ]
-    has_vector_instructions = any(instr -> occursin(instr, ir_lower), vector_instructions)
+# Whether the loop metadata node `id` (transitively) contains `llvm.loop.isvectorized`.
+function loop_is_vectorized(metadata::Dict{String,String}, id::AbstractString, seen=Set{String}())
+    id = String(id)
+    id in seen && return false
+    push!(seen, id)
+    node = get(metadata, id, "")
+    occursin("!\"llvm.loop.isvectorized\", i32 1", node) && return true
+    return any(m -> loop_is_vectorized(metadata, m.match, seen), eachmatch(r"!\d+", node))
+end
 
-    # Check for SIMD intrinsics
-    simd_patterns = [
-        "llvm.x86.avx", "llvm.x86.sse", "llvm.x86.avx2", "llvm.x86.avx512",
-        "llvm.aarch64.neon", "llvm.arm.neon"
-    ]
-    has_simd = any(pattern -> occursin(pattern, ir_lower), simd_patterns)
+"""
+    is_vectorized(llvm_ir) -> Bool
 
-    # Check for loop vectorization metadata
-    has_loop_metadata = occursin("llvm.loop", ir_lower) || occursin("!llvm.loop", ir_lower)
+Whether LLVM's loop vectorizer produced a vector loop in the optimised module `llvm_ir`
+(printed with `raw=true, dump_module=true`), i.e. whether there is:
 
-    return has_vector_types || has_vector_instructions || has_simd || has_loop_metadata
+* a loop whose `!llvm.loop` metadata contains `llvm.loop.isvectorized` and whose blocks
+  operate on vector values (this excludes the scalar remainder loop, which also gets
+  `llvm.loop.isvectorized`, and loops which were only interleaved), or
+* a `vector.body` block which operates on vector values (a vector loop which was later
+  fully unrolled has no `!llvm.loop` metadata anymore).
+
+Vector code outside of vectorised loops, e.g. from the SLP vectorizer, doesn't count.
+"""
+function is_vectorized(llvm_ir::AbstractString)
+    metadata = Dict{String,String}()
+    for m in eachmatch(r"^(!\d+) = (.*)$"m, llvm_ir)
+        metadata[m[1]] = m[2]
+    end
+    for blocks in basic_blocks(llvm_ir)
+        labels = first.(blocks)
+        for (latch, (label, lines)) in enumerate(blocks)
+            if startswith(label, "vector.body") && any(has_vector_value, lines)
+                return true
+            end
+            isempty(lines) && continue
+            terminator = last(lines)
+            m = match(r"!llvm\.loop (!\d+)", terminator)
+            (m === nothing || !loop_is_vectorized(metadata, m[1])) && continue
+            # The loop header is the target of the back edge: the successor of the latch
+            # printed at or before it.
+            targets = [strip(t[1], '"') for t in eachmatch(r"label %([\w.\-\"$]+)", terminator)]
+            header = minimum((something(findfirst(==(t), labels), typemax(Int)) for t in targets); init=typemax(Int))
+            header <= latch || continue
+            any(has_vector_value, Iterators.flatten(blocks[i][2] for i in header:latch)) && return true
+        end
+    end
+    return false
 end
 
 # Print version information
