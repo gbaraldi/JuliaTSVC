@@ -1313,6 +1313,16 @@ function s316_inbounds_const(a::AbstractVector)
     return min_val
 end
 
+# s317 - reductions, product reduction (the factor of length(a)/2 iterations)
+function s317(a::AbstractVector)
+    q = one(eltype(a))
+    factor = convert(eltype(a), 0.99)
+    for i in 1:div(length(a), 2)
+        q *= factor
+    end
+    return q
+end
+
 # s318 - reductions, isamax
 function s318(a::AbstractVector, inc::Int)
     checkbounds(a, 1:inc:length(a))
@@ -1500,6 +1510,75 @@ function s3110_inbounds_const(aa::AbstractMatrix)
     return (max_val, max_ix, max_iy)
 end
 
+# s13110 - reductions, if to max with index 2 dimensions (the loop of s3110, returning TSVC's checksum)
+function s13110(aa::AbstractMatrix)
+    checkbounds(aa, 1:size(aa,1), 1:size(aa,2))
+    max_val = aa[1,1]
+    max_ix = 1
+    max_iy = 1
+    for j in 1:size(aa,2)
+        for i in 1:size(aa,1)
+            if aa[i,j] > max_val
+                max_val = aa[i,j]
+                max_ix = i
+                max_iy = j
+            end
+        end
+    end
+    return max_val + max_ix + max_iy
+end
+
+function s13110_const(aa::AbstractMatrix)
+    checkbounds(aa, 1:size(aa,1), 1:size(aa,2))
+    max_val = Const(aa)[1,1]
+    max_ix = 1
+    max_iy = 1
+    @aliasscope for j in 1:size(aa,2)
+        for i in 1:size(aa,1)
+            if Const(aa)[i,j] > max_val
+                max_val = Const(aa)[i,j]
+                max_ix = i
+                max_iy = j
+            end
+        end
+    end
+    return max_val + max_ix + max_iy
+end
+
+function s13110_inbounds(aa::AbstractMatrix)
+    checkbounds(aa, 1:size(aa,1), 1:size(aa,2))
+    max_val = aa[1,1]
+    max_ix = 1
+    max_iy = 1
+    @inbounds for j in 1:size(aa,2)
+        for i in 1:size(aa,1)
+            if aa[i,j] > max_val
+                max_val = aa[i,j]
+                max_ix = i
+                max_iy = j
+            end
+        end
+    end
+    return max_val + max_ix + max_iy
+end
+
+function s13110_inbounds_const(aa::AbstractMatrix)
+    checkbounds(aa, 1:size(aa,1), 1:size(aa,2))
+    max_val = Const(aa)[1,1]
+    max_ix = 1
+    max_iy = 1
+    @aliasscope @inbounds for j in 1:size(aa,2)
+        for i in 1:size(aa,1)
+            if Const(aa)[i,j] > max_val
+                max_val = Const(aa)[i,j]
+                max_ix = i
+                max_iy = j
+            end
+        end
+    end
+    return max_val + max_ix + max_iy
+end
+
 # s3111 - reductions, conditional sum reduction
 function s3111(a::AbstractVector)
     checkbounds(a, 1:length(a))
@@ -1542,6 +1621,91 @@ function s3111_inbounds_const(a::AbstractVector)
             sum_val += Const(a)[i]
         end
     end
+    return sum_val
+end
+
+# s31111 - reductions, sum reduction through a function summing 4 elements
+function s31111(a::AbstractVector)
+    checkbounds(a, 1:32)
+    function test(A, off)
+        s = zero(eltype(A))
+        for i in 1:4
+            s += A[off+i]
+        end
+        return s
+    end
+    sum_val = zero(eltype(a))
+    sum_val += test(a, 0)
+    sum_val += test(a, 4)
+    sum_val += test(a, 8)
+    sum_val += test(a, 12)
+    sum_val += test(a, 16)
+    sum_val += test(a, 20)
+    sum_val += test(a, 24)
+    sum_val += test(a, 28)
+    return sum_val
+end
+
+function s31111_const(a::AbstractVector)
+    checkbounds(a, 1:32)
+    function test(A, off)
+        s = zero(eltype(A))
+        @aliasscope for i in 1:4
+            s += Const(A)[off+i]
+        end
+        return s
+    end
+    sum_val = zero(eltype(a))
+    sum_val += test(a, 0)
+    sum_val += test(a, 4)
+    sum_val += test(a, 8)
+    sum_val += test(a, 12)
+    sum_val += test(a, 16)
+    sum_val += test(a, 20)
+    sum_val += test(a, 24)
+    sum_val += test(a, 28)
+    return sum_val
+end
+
+function s31111_inbounds(a::AbstractVector)
+    checkbounds(a, 1:32)
+    function test(A, off)
+        s = zero(eltype(A))
+        @inbounds for i in 1:4
+            s += A[off+i]
+        end
+        return s
+    end
+    sum_val = zero(eltype(a))
+    sum_val += test(a, 0)
+    sum_val += test(a, 4)
+    sum_val += test(a, 8)
+    sum_val += test(a, 12)
+    sum_val += test(a, 16)
+    sum_val += test(a, 20)
+    sum_val += test(a, 24)
+    sum_val += test(a, 28)
+    return sum_val
+end
+
+function s31111_inbounds_const(a::AbstractVector)
+    checkbounds(a, 1:32)
+    function test(A, off)
+        s = zero(eltype(A))
+        @aliasscope @inbounds for i in 1:4
+            s += Const(A)[off+i]
+        end
+        return s
+    end
+    sum_val = zero(eltype(a))
+    sum_val += test(a, 0)
+    sum_val += test(a, 4)
+    sum_val += test(a, 8)
+    sum_val += test(a, 12)
+    sum_val += test(a, 16)
+    sum_val += test(a, 20)
+    sum_val += test(a, 24)
+    sum_val += test(a, 28)
     return sum_val
 end
 
@@ -2918,3 +3082,943 @@ function s482_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVe
     return nothing
 end
 
+# s4112 - indirect addressing, sparse saxpy, gather is required
+function s4112(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int}, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    for i in 1:length(a)
+        a[i] += b[ip[i]] * s
+    end
+    return nothing
+end
+
+function s4112_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int}, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] += Const(b)[Const(ip)[i]] * s
+    end
+    return nothing
+end
+
+function s4112_inbounds(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int}, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] += b[ip[i]] * s
+    end
+    return nothing
+end
+
+function s4112_inbounds_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int}, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += Const(b)[Const(ip)[i]] * s
+    end
+    return nothing
+end
+
+# s4113 - indirect addressing, indirect addressing on rhs and lhs, gather and scatter is required
+function s4113(a::AbstractVector, b::AbstractVector, c::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(c, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    for i in 1:length(a)
+        a[ip[i]] = b[ip[i]] + c[i]
+    end
+    return nothing
+end
+
+function s4113_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(c, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[Const(ip)[i]] + Const(c)[i]
+    end
+    return nothing
+end
+
+function s4113_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(c, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[ip[i]] = b[ip[i]] + c[i]
+    end
+    return nothing
+end
+
+function s4113_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(c, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[Const(ip)[i]] + Const(c)[i]
+    end
+    return nothing
+end
+
+# s4114 - indirect addressing, mix indirect addressing with variable lower and upper bounds, gather is required
+function s4114(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int}, n1::Int)
+    n = length(a)
+    checkbounds(a, n1:n)
+    checkbounds(b, n1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, n1:n)
+    checkbounds(ip, n1:n)
+    for i in n1:n
+        k = ip[i]
+        a[i] = b[i] + c[n-k+1] * d[i]
+    end
+    return nothing
+end
+
+function s4114_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int}, n1::Int)
+    n = length(a)
+    checkbounds(a, n1:n)
+    checkbounds(b, n1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, n1:n)
+    checkbounds(ip, n1:n)
+    @aliasscope for i in n1:n
+        k = Const(ip)[i]
+        a[i] = Const(b)[i] + Const(c)[n-k+1] * Const(d)[i]
+    end
+    return nothing
+end
+
+function s4114_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int}, n1::Int)
+    n = length(a)
+    checkbounds(a, n1:n)
+    checkbounds(b, n1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, n1:n)
+    checkbounds(ip, n1:n)
+    @inbounds for i in n1:n
+        k = ip[i]
+        a[i] = b[i] + c[n-k+1] * d[i]
+    end
+    return nothing
+end
+
+function s4114_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int}, n1::Int)
+    n = length(a)
+    checkbounds(a, n1:n)
+    checkbounds(b, n1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, n1:n)
+    checkbounds(ip, n1:n)
+    @aliasscope @inbounds for i in n1:n
+        k = Const(ip)[i]
+        a[i] = Const(b)[i] + Const(c)[n-k+1] * Const(d)[i]
+    end
+    return nothing
+end
+
+# s4115 - indirect addressing, sparse dot product, gather is required
+function s4115(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    sum_val = zero(eltype(a))
+    for i in 1:length(a)
+        sum_val += a[i] * b[ip[i]]
+    end
+    return sum_val
+end
+
+function s4115_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    sum_val = zero(eltype(a))
+    @aliasscope for i in 1:length(a)
+        sum_val += Const(a)[i] * Const(b)[Const(ip)[i]]
+    end
+    return sum_val
+end
+
+function s4115_inbounds(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    sum_val = zero(eltype(a))
+    @inbounds for i in 1:length(a)
+        sum_val += a[i] * b[ip[i]]
+    end
+    return sum_val
+end
+
+function s4115_inbounds_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    sum_val = zero(eltype(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        sum_val += Const(a)[i] * Const(b)[Const(ip)[i]]
+    end
+    return sum_val
+end
+
+# s4116 - indirect addressing, more complicated sparse sdot, gather is required
+function s4116(a::AbstractVector, aa::AbstractMatrix, ip::AbstractVector{<:Int}, j::Int, inc::Int)
+    n = size(aa, 2)
+    checkbounds(a, inc+1:inc+n-1)
+    checkbounds(aa, j, 1:n)
+    checkbounds(ip, 1:n-1)
+    sum_val = zero(eltype(a))
+    for i in 1:n-1
+        off = inc + i
+        sum_val += a[off] * aa[j, ip[i]]
+    end
+    return sum_val
+end
+
+function s4116_const(a::AbstractVector, aa::AbstractMatrix, ip::AbstractVector{<:Int}, j::Int, inc::Int)
+    n = size(aa, 2)
+    checkbounds(a, inc+1:inc+n-1)
+    checkbounds(aa, j, 1:n)
+    checkbounds(ip, 1:n-1)
+    sum_val = zero(eltype(a))
+    @aliasscope for i in 1:n-1
+        off = inc + i
+        sum_val += Const(a)[off] * Const(aa)[j, Const(ip)[i]]
+    end
+    return sum_val
+end
+
+function s4116_inbounds(a::AbstractVector, aa::AbstractMatrix, ip::AbstractVector{<:Int}, j::Int, inc::Int)
+    n = size(aa, 2)
+    checkbounds(a, inc+1:inc+n-1)
+    checkbounds(aa, j, 1:n)
+    checkbounds(ip, 1:n-1)
+    sum_val = zero(eltype(a))
+    @inbounds for i in 1:n-1
+        off = inc + i
+        sum_val += a[off] * aa[j, ip[i]]
+    end
+    return sum_val
+end
+
+function s4116_inbounds_const(a::AbstractVector, aa::AbstractMatrix, ip::AbstractVector{<:Int}, j::Int, inc::Int)
+    n = size(aa, 2)
+    checkbounds(a, inc+1:inc+n-1)
+    checkbounds(aa, j, 1:n)
+    checkbounds(ip, 1:n-1)
+    sum_val = zero(eltype(a))
+    @aliasscope @inbounds for i in 1:n-1
+        off = inc + i
+        sum_val += Const(a)[off] * Const(aa)[j, Const(ip)[i]]
+    end
+    return sum_val
+end
+
+# s4117 - indirect addressing, seq function
+function s4117(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:div(length(a)-1, 2)+1)
+    checkbounds(d, 1:length(a))
+    for i in 1:length(a)
+        a[i] = b[i] + c[div(i-1, 2)+1] * d[i]
+    end
+    return nothing
+end
+
+function s4117_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:div(length(a)-1, 2)+1)
+    checkbounds(d, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] = Const(b)[i] + Const(c)[div(i-1, 2)+1] * Const(d)[i]
+    end
+    return nothing
+end
+
+function s4117_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:div(length(a)-1, 2)+1)
+    checkbounds(d, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] = b[i] + c[div(i-1, 2)+1] * d[i]
+    end
+    return nothing
+end
+
+function s4117_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:div(length(a)-1, 2)+1)
+    checkbounds(d, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] = Const(b)[i] + Const(c)[div(i-1, 2)+1] * Const(d)[i]
+    end
+    return nothing
+end
+
+# s4121 - statement functions, elementwise multiplication
+function s4121(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    f(x, y) = x * y
+    for i in 1:length(a)
+        a[i] += f(b[i], c[i])
+    end
+    return nothing
+end
+
+function s4121_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    f(x, y) = x * y
+    @aliasscope for i in 1:length(a)
+        a[i] += f(Const(b)[i], Const(c)[i])
+    end
+    return nothing
+end
+
+function s4121_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    f(x, y) = x * y
+    @inbounds for i in 1:length(a)
+        a[i] += f(b[i], c[i])
+    end
+    return nothing
+end
+
+function s4121_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    f(x, y) = x * y
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += f(Const(b)[i], Const(c)[i])
+    end
+    return nothing
+end
+
+# s491 - vector semantics, indirect addressing on lhs, store in sequence, scatter is required
+function s491(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    checkbounds(d, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    for i in 1:length(a)
+        a[ip[i]] = b[i] + c[i] * d[i]
+    end
+    return nothing
+end
+
+function s491_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    checkbounds(d, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[i] + Const(c)[i] * Const(d)[i]
+    end
+    return nothing
+end
+
+function s491_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    checkbounds(d, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[ip[i]] = b[i] + c[i] * d[i]
+    end
+    return nothing
+end
+
+function s491_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    checkbounds(d, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[i] + Const(c)[i] * Const(d)[i]
+    end
+    return nothing
+end
+
+# va - control loops, vector assignment
+function va(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    for i in 1:length(a)
+        a[i] = b[i]
+    end
+    return nothing
+end
+
+function va_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] = Const(b)[i]
+    end
+    return nothing
+end
+
+function va_inbounds(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] = b[i]
+    end
+    return nothing
+end
+
+function va_inbounds_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] = Const(b)[i]
+    end
+    return nothing
+end
+
+# vpv - control loops, vector plus vector
+function vpv(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    for i in 1:length(a)
+        a[i] += b[i]
+    end
+    return nothing
+end
+
+function vpv_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] += Const(b)[i]
+    end
+    return nothing
+end
+
+function vpv_inbounds(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] += b[i]
+    end
+    return nothing
+end
+
+function vpv_inbounds_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += Const(b)[i]
+    end
+    return nothing
+end
+
+# vtv - control loops, vector times vector
+function vtv(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    for i in 1:length(a)
+        a[i] *= b[i]
+    end
+    return nothing
+end
+
+function vtv_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] *= Const(b)[i]
+    end
+    return nothing
+end
+
+function vtv_inbounds(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] *= b[i]
+    end
+    return nothing
+end
+
+function vtv_inbounds_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] *= Const(b)[i]
+    end
+    return nothing
+end
+
+# vpvtv - control loops, vector plus vector times vector
+function vpvtv(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    for i in 1:length(a)
+        a[i] += b[i] * c[i]
+    end
+    return nothing
+end
+
+function vpvtv_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] += Const(b)[i] * Const(c)[i]
+    end
+    return nothing
+end
+
+function vpvtv_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] += b[i] * c[i]
+    end
+    return nothing
+end
+
+function vpvtv_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += Const(b)[i] * Const(c)[i]
+    end
+    return nothing
+end
+
+# vpvts - control loops, vector plus vector times scalar
+function vpvts(a::AbstractVector, b::AbstractVector, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    for i in 1:length(a)
+        a[i] += b[i] * s
+    end
+    return nothing
+end
+
+function vpvts_const(a::AbstractVector, b::AbstractVector, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] += Const(b)[i] * s
+    end
+    return nothing
+end
+
+function vpvts_inbounds(a::AbstractVector, b::AbstractVector, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] += b[i] * s
+    end
+    return nothing
+end
+
+function vpvts_inbounds_const(a::AbstractVector, b::AbstractVector, s::Number)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += Const(b)[i] * s
+    end
+    return nothing
+end
+
+# vpvpv - control loops, vector plus vector plus vector
+function vpvpv(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    for i in 1:length(a)
+        a[i] += b[i] + c[i]
+    end
+    return nothing
+end
+
+function vpvpv_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] += Const(b)[i] + Const(c)[i]
+    end
+    return nothing
+end
+
+function vpvpv_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] += b[i] + c[i]
+    end
+    return nothing
+end
+
+function vpvpv_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] += Const(b)[i] + Const(c)[i]
+    end
+    return nothing
+end
+
+# vtvtv - control loops, vector times vector times vector
+function vtvtv(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    for i in 1:length(a)
+        a[i] = a[i] * b[i] * c[i]
+    end
+    return nothing
+end
+
+function vtvtv_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] = a[i] * Const(b)[i] * Const(c)[i]
+    end
+    return nothing
+end
+
+function vtvtv_inbounds(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] = a[i] * b[i] * c[i]
+    end
+    return nothing
+end
+
+function vtvtv_inbounds_const(a::AbstractVector, b::AbstractVector, c::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    checkbounds(c, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] = a[i] * Const(b)[i] * Const(c)[i]
+    end
+    return nothing
+end
+
+# vag - control loops, vector assignment, gather
+function vag(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    for i in 1:length(a)
+        a[i] = b[ip[i]]
+    end
+    return nothing
+end
+
+function vag_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[i] = Const(b)[Const(ip)[i]]
+    end
+    return nothing
+end
+
+function vag_inbounds(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[i] = b[ip[i]]
+    end
+    return nothing
+end
+
+function vag_inbounds_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(a, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[i] = Const(b)[Const(ip)[i]]
+    end
+    return nothing
+end
+
+# vas - control loops, vector assignment, scatter
+function vas(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    for i in 1:length(a)
+        a[ip[i]] = b[i]
+    end
+    return nothing
+end
+
+function vas_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[i]
+    end
+    return nothing
+end
+
+function vas_inbounds(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @inbounds for i in 1:length(a)
+        a[ip[i]] = b[i]
+    end
+    return nothing
+end
+
+function vas_inbounds_const(a::AbstractVector, b::AbstractVector, ip::AbstractVector{<:Int})
+    checkbounds(b, 1:length(a))
+    checkbounds(ip, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        a[Const(ip)[i]] = Const(b)[i]
+    end
+    return nothing
+end
+
+# vif - control loops, vector if
+function vif(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    for i in 1:length(a)
+        if b[i] > 0
+            a[i] = b[i]
+        end
+    end
+    return nothing
+end
+
+function vif_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope for i in 1:length(a)
+        if Const(b)[i] > 0
+            a[i] = Const(b)[i]
+        end
+    end
+    return nothing
+end
+
+function vif_inbounds(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @inbounds for i in 1:length(a)
+        if b[i] > 0
+            a[i] = b[i]
+        end
+    end
+    return nothing
+end
+
+function vif_inbounds_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        if Const(b)[i] > 0
+            a[i] = Const(b)[i]
+        end
+    end
+    return nothing
+end
+
+# vsumr - control loops, vector sum reduction
+function vsumr(a::AbstractVector)
+    checkbounds(a, 1:length(a))
+    sum_val = zero(eltype(a))
+    for i in 1:length(a)
+        sum_val += a[i]
+    end
+    return sum_val
+end
+
+function vsumr_const(a::AbstractVector)
+    checkbounds(a, 1:length(a))
+    sum_val = zero(eltype(a))
+    @aliasscope for i in 1:length(a)
+        sum_val += Const(a)[i]
+    end
+    return sum_val
+end
+
+function vsumr_inbounds(a::AbstractVector)
+    checkbounds(a, 1:length(a))
+    sum_val = zero(eltype(a))
+    @inbounds for i in 1:length(a)
+        sum_val += a[i]
+    end
+    return sum_val
+end
+
+function vsumr_inbounds_const(a::AbstractVector)
+    checkbounds(a, 1:length(a))
+    sum_val = zero(eltype(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        sum_val += Const(a)[i]
+    end
+    return sum_val
+end
+
+# vdotr - control loops, vector dot product reduction
+function vdotr(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    dot = zero(eltype(a))
+    for i in 1:length(a)
+        dot += a[i] * b[i]
+    end
+    return dot
+end
+
+function vdotr_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    dot = zero(eltype(a))
+    @aliasscope for i in 1:length(a)
+        dot += Const(a)[i] * Const(b)[i]
+    end
+    return dot
+end
+
+function vdotr_inbounds(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    dot = zero(eltype(a))
+    @inbounds for i in 1:length(a)
+        dot += a[i] * b[i]
+    end
+    return dot
+end
+
+function vdotr_inbounds_const(a::AbstractVector, b::AbstractVector)
+    checkbounds(a, 1:length(a))
+    checkbounds(b, 1:length(a))
+    dot = zero(eltype(a))
+    @aliasscope @inbounds for i in 1:length(a)
+        dot += Const(a)[i] * Const(b)[i]
+    end
+    return dot
+end
+
+# vbor - control loops, basic operations rates, isolate arithmetic from memory traffic
+function vbor(x::AbstractVector, a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, e::AbstractVector, aa::AbstractMatrix)
+    n = size(aa, 2)
+    checkbounds(x, 1:n)
+    checkbounds(a, 1:n)
+    checkbounds(b, 1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, 1:n)
+    checkbounds(e, 1:n)
+    checkbounds(aa, 1, 1:n)
+    for i in 1:n
+        a1 = a[i]
+        b1 = b[i]
+        c1 = c[i]
+        d1 = d[i]
+        e1 = e[i]
+        f1 = aa[1, i]
+        a1 = a1 * b1 * c1 + a1 * b1 * d1 + a1 * b1 * e1 + a1 * b1 * f1 +
+            a1 * c1 * d1 + a1 * c1 * e1 + a1 * c1 * f1 + a1 * d1 * e1 +
+            a1 * d1 * f1 + a1 * e1 * f1
+        b1 = b1 * c1 * d1 + b1 * c1 * e1 + b1 * c1 * f1 + b1 * d1 * e1 +
+            b1 * d1 * f1 + b1 * e1 * f1
+        c1 = c1 * d1 * e1 + c1 * d1 * f1 + c1 * e1 * f1
+        d1 = d1 * e1 * f1
+        x[i] = a1 * b1 * c1 * d1
+    end
+    return nothing
+end
+
+function vbor_const(x::AbstractVector, a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, e::AbstractVector, aa::AbstractMatrix)
+    n = size(aa, 2)
+    checkbounds(x, 1:n)
+    checkbounds(a, 1:n)
+    checkbounds(b, 1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, 1:n)
+    checkbounds(e, 1:n)
+    checkbounds(aa, 1, 1:n)
+    @aliasscope for i in 1:n
+        a1 = Const(a)[i]
+        b1 = Const(b)[i]
+        c1 = Const(c)[i]
+        d1 = Const(d)[i]
+        e1 = Const(e)[i]
+        f1 = Const(aa)[1, i]
+        a1 = a1 * b1 * c1 + a1 * b1 * d1 + a1 * b1 * e1 + a1 * b1 * f1 +
+            a1 * c1 * d1 + a1 * c1 * e1 + a1 * c1 * f1 + a1 * d1 * e1 +
+            a1 * d1 * f1 + a1 * e1 * f1
+        b1 = b1 * c1 * d1 + b1 * c1 * e1 + b1 * c1 * f1 + b1 * d1 * e1 +
+            b1 * d1 * f1 + b1 * e1 * f1
+        c1 = c1 * d1 * e1 + c1 * d1 * f1 + c1 * e1 * f1
+        d1 = d1 * e1 * f1
+        x[i] = a1 * b1 * c1 * d1
+    end
+    return nothing
+end
+
+function vbor_inbounds(x::AbstractVector, a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, e::AbstractVector, aa::AbstractMatrix)
+    n = size(aa, 2)
+    checkbounds(x, 1:n)
+    checkbounds(a, 1:n)
+    checkbounds(b, 1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, 1:n)
+    checkbounds(e, 1:n)
+    checkbounds(aa, 1, 1:n)
+    @inbounds for i in 1:n
+        a1 = a[i]
+        b1 = b[i]
+        c1 = c[i]
+        d1 = d[i]
+        e1 = e[i]
+        f1 = aa[1, i]
+        a1 = a1 * b1 * c1 + a1 * b1 * d1 + a1 * b1 * e1 + a1 * b1 * f1 +
+            a1 * c1 * d1 + a1 * c1 * e1 + a1 * c1 * f1 + a1 * d1 * e1 +
+            a1 * d1 * f1 + a1 * e1 * f1
+        b1 = b1 * c1 * d1 + b1 * c1 * e1 + b1 * c1 * f1 + b1 * d1 * e1 +
+            b1 * d1 * f1 + b1 * e1 * f1
+        c1 = c1 * d1 * e1 + c1 * d1 * f1 + c1 * e1 * f1
+        d1 = d1 * e1 * f1
+        x[i] = a1 * b1 * c1 * d1
+    end
+    return nothing
+end
+
+function vbor_inbounds_const(x::AbstractVector, a::AbstractVector, b::AbstractVector, c::AbstractVector, d::AbstractVector, e::AbstractVector, aa::AbstractMatrix)
+    n = size(aa, 2)
+    checkbounds(x, 1:n)
+    checkbounds(a, 1:n)
+    checkbounds(b, 1:n)
+    checkbounds(c, 1:n)
+    checkbounds(d, 1:n)
+    checkbounds(e, 1:n)
+    checkbounds(aa, 1, 1:n)
+    @aliasscope @inbounds for i in 1:n
+        a1 = Const(a)[i]
+        b1 = Const(b)[i]
+        c1 = Const(c)[i]
+        d1 = Const(d)[i]
+        e1 = Const(e)[i]
+        f1 = Const(aa)[1, i]
+        a1 = a1 * b1 * c1 + a1 * b1 * d1 + a1 * b1 * e1 + a1 * b1 * f1 +
+            a1 * c1 * d1 + a1 * c1 * e1 + a1 * c1 * f1 + a1 * d1 * e1 +
+            a1 * d1 * f1 + a1 * e1 * f1
+        b1 = b1 * c1 * d1 + b1 * c1 * e1 + b1 * c1 * f1 + b1 * d1 * e1 +
+            b1 * d1 * f1 + b1 * e1 * f1
+        c1 = c1 * d1 * e1 + c1 * d1 * f1 + c1 * e1 * f1
+        d1 = d1 * e1 * f1
+        x[i] = a1 * b1 * c1 * d1
+    end
+    return nothing
+end

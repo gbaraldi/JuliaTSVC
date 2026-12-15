@@ -26,7 +26,7 @@ end
 
 # Kernels which store non-integer values (e.g. `x * 0.999`) in their arrays, so they can't
 # run with integer element types
-const FLOAT_ONLY_KERNELS = ("s255", "s292", "s2111")
+const FLOAT_ONLY_KERNELS = ("s255", "s292", "s2111", "s317")
 
 kernel_name(func) = first(split(string(func), '_'))
 const ELEMENT_TYPES = (Float64, Float32, Int64, Int32)

@@ -1920,6 +1920,443 @@ function test_s482()
     a_julia2_inbounds_const = copy(a_orig2); s482_inbounds_const(a_julia2_inbounds_const, b_case2, c_case2); @test a_julia2_inbounds_const ≈ a_c2
 end
 
+function test_s13110()
+    dims = 10
+    aa = rand(Float64, dims, dims)
+
+    # C implementation logic
+    max_c, idx_c = findmax(aa)
+    ret_c = max_c + idx_c[1] + idx_c[2]
+
+    @test s13110(aa) ≈ ret_c
+    @test s13110_const(aa) ≈ ret_c
+    @test s13110_inbounds(aa) ≈ ret_c
+    @test s13110_inbounds_const(aa) ≈ ret_c
+end
+
+function test_s31111()
+    len = 100
+    a = rand(Float64, len)
+
+    # C implementation logic
+    ret_c = 0.0
+    for off in 0:4:28
+        for i in 0:3
+            ret_c += a[off+i+1]
+        end
+    end
+
+    @test s31111(a) ≈ ret_c
+    @test s31111_const(a) ≈ ret_c
+    @test s31111_inbounds(a) ≈ ret_c
+    @test s31111_inbounds_const(a) ≈ ret_c
+end
+
+function test_s317()
+    len = 100
+    a = rand(Float64, len)
+
+    # C implementation logic
+    ret_c = 0.99^(len ÷ 2)
+
+    @test s317(a) ≈ ret_c
+end
+
+function test_s4112()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    ip = rand(1:len, len)
+    s = rand(Float64)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[i+1] += b[ip[i+1]] * s
+    end
+
+    a_julia = copy(a); s4112(a_julia, b, ip, s); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s4112_const(a_julia_const, b, ip, s); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s4112_inbounds(a_julia_inbounds, b, ip, s); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s4112_inbounds_const(a_julia_inbounds_const, b, ip, s); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_s4113()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+    ip = sample(1:len, len; replace=false)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[ip[i+1]] = b[ip[i+1]] + c[i+1]
+    end
+
+    a_julia = copy(a); s4113(a_julia, b, c, ip); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s4113_const(a_julia_const, b, c, ip); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s4113_inbounds(a_julia_inbounds, b, c, ip); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s4113_inbounds_const(a_julia_inbounds_const, b, c, ip); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_s4114()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+    d = rand(Float64, len)
+    ip = rand(1:len, len)
+    n1 = 3
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in n1-1:len-1
+        k = ip[i+1] - 1
+        a_c[i+1] = b[i+1] + c[len-k+1-2+1] * d[i+1]
+    end
+
+    a_julia = copy(a); s4114(a_julia, b, c, d, ip, n1); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s4114_const(a_julia_const, b, c, d, ip, n1); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s4114_inbounds(a_julia_inbounds, b, c, d, ip, n1); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s4114_inbounds_const(a_julia_inbounds_const, b, c, d, ip, n1); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_s4115()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    ip = rand(1:len, len)
+
+    # C implementation logic
+    ret_c = 0.0
+    for i in 0:len-1
+        ret_c += a[i+1] * b[ip[i+1]]
+    end
+
+    @test s4115(a, b, ip) ≈ ret_c
+    @test s4115_const(a, b, ip) ≈ ret_c
+    @test s4115_inbounds(a, b, ip) ≈ ret_c
+    @test s4115_inbounds_const(a, b, ip) ≈ ret_c
+end
+
+function test_s4116()
+    len = 100
+    dims = 10
+    a = rand(Float64, len)
+    aa = rand(Float64, dims, dims)
+    ip = rand(1:dims, dims)
+    j = 2
+    inc = 5
+
+    # C implementation logic
+    ret_c = 0.0
+    for i in 0:dims-2
+        off = inc + i
+        ret_c += a[off+1] * aa[j-1+1, ip[i+1]]
+    end
+
+    @test s4116(a, aa, ip, j, inc) ≈ ret_c
+    @test s4116_const(a, aa, ip, j, inc) ≈ ret_c
+    @test s4116_inbounds(a, aa, ip, j, inc) ≈ ret_c
+    @test s4116_inbounds_const(a, aa, ip, j, inc) ≈ ret_c
+end
+
+function test_s4117()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+    d = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[i+1] = b[i+1] + c[div(i, 2)+1] * d[i+1]
+    end
+
+    a_julia = copy(a); s4117(a_julia, b, c, d); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s4117_const(a_julia_const, b, c, d); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s4117_inbounds(a_julia_inbounds, b, c, d); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s4117_inbounds_const(a_julia_inbounds_const, b, c, d); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_s4121()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] += b[i] * c[i]
+    end
+
+    a_julia = copy(a); s4121(a_julia, b, c); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s4121_const(a_julia_const, b, c); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s4121_inbounds(a_julia_inbounds, b, c); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s4121_inbounds_const(a_julia_inbounds_const, b, c); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_s491()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+    d = rand(Float64, len)
+    ip = sample(1:len, len; replace=false)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[ip[i+1]] = b[i+1] + c[i+1] * d[i+1]
+    end
+
+    a_julia = copy(a); s491(a_julia, b, c, d, ip); @test a_julia ≈ a_c
+    a_julia_const = copy(a); s491_const(a_julia_const, b, c, d, ip); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); s491_inbounds(a_julia_inbounds, b, c, d, ip); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); s491_inbounds_const(a_julia_inbounds_const, b, c, d, ip); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_va()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] = b[i]
+    end
+
+    a_julia = copy(a); va(a_julia, b); @test a_julia ≈ a_c
+    a_julia_const = copy(a); va_const(a_julia_const, b); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); va_inbounds(a_julia_inbounds, b); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); va_inbounds_const(a_julia_inbounds_const, b); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vpv()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] += b[i]
+    end
+
+    a_julia = copy(a); vpv(a_julia, b); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vpv_const(a_julia_const, b); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vpv_inbounds(a_julia_inbounds, b); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vpv_inbounds_const(a_julia_inbounds_const, b); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vtv()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] *= b[i]
+    end
+
+    a_julia = copy(a); vtv(a_julia, b); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vtv_const(a_julia_const, b); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vtv_inbounds(a_julia_inbounds, b); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vtv_inbounds_const(a_julia_inbounds_const, b); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vpvtv()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] += b[i] * c[i]
+    end
+
+    a_julia = copy(a); vpvtv(a_julia, b, c); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vpvtv_const(a_julia_const, b, c); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vpvtv_inbounds(a_julia_inbounds, b, c); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vpvtv_inbounds_const(a_julia_inbounds_const, b, c); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vpvts()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    s = rand(Float64)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] += b[i] * s
+    end
+
+    a_julia = copy(a); vpvts(a_julia, b, s); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vpvts_const(a_julia_const, b, s); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vpvts_inbounds(a_julia_inbounds, b, s); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vpvts_inbounds_const(a_julia_inbounds_const, b, s); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vpvpv()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] += b[i] + c[i]
+    end
+
+    a_julia = copy(a); vpvpv(a_julia, b, c); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vpvpv_const(a_julia_const, b, c); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vpvpv_inbounds(a_julia_inbounds, b, c); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vpvpv_inbounds_const(a_julia_inbounds_const, b, c); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vtvtv()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    c = rand(Float64, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        a_c[i] = a_c[i] * b[i] * c[i]
+    end
+
+    a_julia = copy(a); vtvtv(a_julia, b, c); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vtvtv_const(a_julia_const, b, c); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vtvtv_inbounds(a_julia_inbounds, b, c); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vtvtv_inbounds_const(a_julia_inbounds_const, b, c); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vag()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    ip = rand(1:len, len)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[i+1] = b[ip[i+1]]
+    end
+
+    a_julia = copy(a); vag(a_julia, b, ip); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vag_const(a_julia_const, b, ip); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vag_inbounds(a_julia_inbounds, b, ip); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vag_inbounds_const(a_julia_inbounds_const, b, ip); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vas()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+    ip = sample(1:len, len; replace=false)
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 0:len-1
+        a_c[ip[i+1]] = b[i+1]
+    end
+
+    a_julia = copy(a); vas(a_julia, b, ip); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vas_const(a_julia_const, b, ip); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vas_inbounds(a_julia_inbounds, b, ip); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vas_inbounds_const(a_julia_inbounds_const, b, ip); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vif()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len) .- 0.5
+
+    # C implementation logic
+    a_c = copy(a)
+    for i in 1:len
+        if b[i] > 0
+            a_c[i] = b[i]
+        end
+    end
+
+    a_julia = copy(a); vif(a_julia, b); @test a_julia ≈ a_c
+    a_julia_const = copy(a); vif_const(a_julia_const, b); @test a_julia_const ≈ a_c
+    a_julia_inbounds = copy(a); vif_inbounds(a_julia_inbounds, b); @test a_julia_inbounds ≈ a_c
+    a_julia_inbounds_const = copy(a); vif_inbounds_const(a_julia_inbounds_const, b); @test a_julia_inbounds_const ≈ a_c
+end
+
+function test_vsumr()
+    len = 100
+    a = rand(Float64, len)
+
+    # C implementation logic
+    ret_c = 0.0
+    for i in 1:len
+        ret_c += a[i]
+    end
+
+    @test vsumr(a) ≈ ret_c
+    @test vsumr_const(a) ≈ ret_c
+    @test vsumr_inbounds(a) ≈ ret_c
+    @test vsumr_inbounds_const(a) ≈ ret_c
+end
+
+function test_vdotr()
+    len = 100
+    a = rand(Float64, len)
+    b = rand(Float64, len)
+
+    # C implementation logic
+    ret_c = 0.0
+    for i in 1:len
+        ret_c += a[i] * b[i]
+    end
+
+    @test vdotr(a, b) ≈ ret_c
+    @test vdotr_const(a, b) ≈ ret_c
+    @test vdotr_inbounds(a, b) ≈ ret_c
+    @test vdotr_inbounds_const(a, b) ≈ ret_c
+end
+
+function test_vbor()
+    dims = 10
+    x = rand(Float64, dims)
+    a = rand(Float64, dims)
+    b = rand(Float64, dims)
+    c = rand(Float64, dims)
+    d = rand(Float64, dims)
+    e = rand(Float64, dims)
+    aa = rand(Float64, dims, dims)
+
+    # C implementation logic
+    x_c = copy(x)
+    for i in 0:dims-1
+        a1 = a[i+1]; b1 = b[i+1]; c1 = c[i+1]; d1 = d[i+1]; e1 = e[i+1]; f1 = aa[0+1, i+1]
+        a1 = a1*b1*c1 + a1*b1*d1 + a1*b1*e1 + a1*b1*f1 + a1*c1*d1 + a1*c1*e1 + a1*c1*f1 + a1*d1*e1 + a1*d1*f1 + a1*e1*f1
+        b1 = b1*c1*d1 + b1*c1*e1 + b1*c1*f1 + b1*d1*e1 + b1*d1*f1 + b1*e1*f1
+        c1 = c1*d1*e1 + c1*d1*f1 + c1*e1*f1
+        d1 = d1*e1*f1
+        x_c[i+1] = a1*b1*c1*d1
+    end
+
+    x_julia = copy(x); vbor(x_julia, a, b, c, d, e, aa); @test x_julia ≈ x_c
+    x_julia_const = copy(x); vbor_const(x_julia_const, a, b, c, d, e, aa); @test x_julia_const ≈ x_c
+    x_julia_inbounds = copy(x); vbor_inbounds(x_julia_inbounds, a, b, c, d, e, aa); @test x_julia_inbounds ≈ x_c
+    x_julia_inbounds_const = copy(x); vbor_inbounds_const(x_julia_inbounds_const, a, b, c, d, e, aa); @test x_julia_inbounds_const ≈ x_c
+end
+
 function main()
     @testset "s275" begin
         test_s275()
@@ -2092,6 +2529,78 @@ function main()
     end
     @testset "s482" begin
         test_s482()
+    end
+    @testset "s13110" begin
+        test_s13110()
+    end
+    @testset "s31111" begin
+        test_s31111()
+    end
+    @testset "s317" begin
+        test_s317()
+    end
+    @testset "s4112" begin
+        test_s4112()
+    end
+    @testset "s4113" begin
+        test_s4113()
+    end
+    @testset "s4114" begin
+        test_s4114()
+    end
+    @testset "s4115" begin
+        test_s4115()
+    end
+    @testset "s4116" begin
+        test_s4116()
+    end
+    @testset "s4117" begin
+        test_s4117()
+    end
+    @testset "s4121" begin
+        test_s4121()
+    end
+    @testset "s491" begin
+        test_s491()
+    end
+    @testset "va" begin
+        test_va()
+    end
+    @testset "vpv" begin
+        test_vpv()
+    end
+    @testset "vtv" begin
+        test_vtv()
+    end
+    @testset "vpvtv" begin
+        test_vpvtv()
+    end
+    @testset "vpvts" begin
+        test_vpvts()
+    end
+    @testset "vpvpv" begin
+        test_vpvpv()
+    end
+    @testset "vtvtv" begin
+        test_vtvtv()
+    end
+    @testset "vag" begin
+        test_vag()
+    end
+    @testset "vas" begin
+        test_vas()
+    end
+    @testset "vif" begin
+        test_vif()
+    end
+    @testset "vsumr" begin
+        test_vsumr()
+    end
+    @testset "vdotr" begin
+        test_vdotr()
+    end
+    @testset "vbor" begin
+        test_vbor()
     end
 end
 
