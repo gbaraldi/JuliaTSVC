@@ -618,7 +618,7 @@ function s121_inbounds(a::AbstractVector, b::AbstractVector)
     return nothing
 end
 
-function s121_inbounds_const(a::AbstractVector, b::AbstractArray)
+function s121_inbounds_const(a::AbstractVector, b::AbstractVector)
     checkbounds(a, 1:length(a))
     checkbounds(b, 1:length(a)-1)
     @aliasscope @inbounds for i in 1:length(a)-1
