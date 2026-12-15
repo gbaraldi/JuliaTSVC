@@ -2,9 +2,33 @@ include("functions.jl")
 
 using InteractiveUtils
 
-const DEFAULT_ARRAY_SIZE = 1000
-const DEFAULT_MATRIX_SIZE = 1000
-const DEFAULT_VECTOR_SIZE = 1000 * 1000
+# Sizes of the arrays of the smoke tests, as `LEN_2D` and `LEN_1D` in TSVC_2
+const DEFAULT_MATRIX_SIZE = 256
+const DEFAULT_VECTOR_SIZE = 32000
+
+# Kernels whose array arguments must have other sizes than the defaults: the sizes of
+# their first array arguments (the others get the defaults), by kernel name (without
+# suffixes such as `_const`). `flat_2d_array` holds a whole matrix, as in TSVC_2.
+const SMOKE_ARRAY_SIZES = let M = DEFAULT_MATRIX_SIZE, V = DEFAULT_VECTOR_SIZE
+    Dict(
+        "s125" => ((M * M,),),
+        "s126" => ((M * M,),),
+        "s141" => ((M * M,),),
+        "s343" => ((M * M,),),
+        "s256" => ((M,), (M, M), (M, M), (M,)),
+        "s257" => ((M,), (M, M), (M, M)),
+        "s258" => ((M,), (M,), (M,), (M,), (M,), (M, M)),
+        "s422" => ((V + 8,), (V,)),
+        "s423" => ((V + 63,), (V,)),
+        "s424" => ((V + 63,), (V,)),
+    )
+end
+
+# Kernels which store non-integer values (e.g. `x * 0.999`) in their arrays, so they can't
+# run with integer element types
+const FLOAT_ONLY_KERNELS = ("s255", "s292", "s2111")
+
+kernel_name(func) = first(split(string(func), '_'))
 const ELEMENT_TYPES = (Float64, Float32, Int64, Int32)
 
 function get_array_types()
@@ -108,17 +132,16 @@ function get_llvm_for_function(func, type_sig)
     return code
 end
 
-# Arguments of types `type_sig`. Arrays are filled with ones, which are also valid
-# indices for the index arrays of the kernels (e.g. `b[ip[i]]`).
-function build_args_for_function(type_sig)
+# Arguments of types `type_sig` for `func`. Arrays are filled with ones, which are also
+# valid indices for the index arrays of the kernels (e.g. `b[ip[i]]`).
+function build_args_for_function(func, type_sig)
+    sizes = Iterators.Stateful(get(SMOKE_ARRAY_SIZES, kernel_name(func), ()))
     args = []
     for type in type_sig
         if type <: AbstractArray
-            if type <: AbstractMatrix
-                push!(args, fill!(type(undef, DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE), one(eltype(type))))
-            else
-                push!(args, fill!(type(undef, DEFAULT_VECTOR_SIZE), one(eltype(type))))
-            end
+            default_size = type <: AbstractMatrix ? (DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE) : (DEFAULT_VECTOR_SIZE,)
+            dims = something(iterate(sizes), (default_size,))[1]
+            push!(args, fill!(type(undef, dims...), one(eltype(type))))
         else
             if type <: Int
                 push!(args, rand(1:3))
@@ -132,7 +155,7 @@ end
 
 #this doesn't test if the function does what it's supposed to do, just that it runs
 function test_function(func, type_sig)
-    args = build_args_for_function(type_sig)
+    args = build_args_for_function(func, type_sig)
     func(args...)
 end
 
@@ -226,14 +249,25 @@ end
 # Smoke test for all functions
 function run_smoke_tests()
     functions = get_all_functions(Functions)
+    failures = String[]
     for func in functions
         for T in ELEMENT_TYPES
+            T <: Integer && kernel_name(func) in FLOAT_ONLY_KERNELS && continue
             for type_sig in get_test_signatures(func, T)
-                test_function(func, type_sig)
-                println("$func($(array_types_label(type_sig))): PASS")
+                label = "$func($(array_types_label(type_sig)))"
+                try
+                    test_function(func, type_sig)
+                    println("$label: PASS")
+                catch e
+                    println("$label: FAIL - ", sprint(showerror, e))
+                    push!(failures, label)
+                end
             end
         end
     end
+    println("\n$(length(failures)) failures", isempty(failures) ? "" : ":")
+    foreach(println, failures)
+    return isempty(failures)
 end
 
 function run_correctness_tests()
@@ -325,7 +359,7 @@ if !isinteractive()
     if "--vectorize" in ARGS
         analyze_vectorization()
     elseif "--smoke" in ARGS
-        run_smoke_tests()
+        run_smoke_tests() || exit(1)
     elseif "--correctness" in ARGS
         run_correctness_tests()
     end
