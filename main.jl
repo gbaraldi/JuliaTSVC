@@ -2,9 +2,33 @@ include("functions.jl")
 
 using InteractiveUtils
 
-const DEFAULT_ARRAY_SIZE = 1000
-const DEFAULT_MATRIX_SIZE = 1000
-const DEFAULT_VECTOR_SIZE = 1000 * 1000
+# Sizes of the arrays of the smoke tests, as `LEN_2D` and `LEN_1D` in TSVC_2
+const DEFAULT_MATRIX_SIZE = 256
+const DEFAULT_VECTOR_SIZE = 32000
+
+# Kernels whose array arguments must have other sizes than the defaults: the sizes of
+# their first array arguments (the others get the defaults), by kernel name (without
+# suffixes such as `_const`). `flat_2d_array` holds a whole matrix, as in TSVC_2.
+const SMOKE_ARRAY_SIZES = let M = DEFAULT_MATRIX_SIZE, V = DEFAULT_VECTOR_SIZE
+    Dict(
+        "s125" => ((M * M,),),
+        "s126" => ((M * M,),),
+        "s141" => ((M * M,),),
+        "s343" => ((M * M,),),
+        "s256" => ((M,), (M, M), (M, M), (M,)),
+        "s257" => ((M,), (M, M), (M, M)),
+        "s258" => ((M,), (M,), (M,), (M,), (M,), (M, M)),
+        "s422" => ((V + 8,), (V,)),
+        "s423" => ((V + 63,), (V,)),
+        "s424" => ((V + 63,), (V,)),
+    )
+end
+
+# Kernels which store non-integer values (e.g. `x * 0.999`) in their arrays, so they can't
+# run with integer element types
+const FLOAT_ONLY_KERNELS = ("s255", "s292", "s2111", "s317")
+
+kernel_name(func) = first(split(string(func), '_'))
 const ELEMENT_TYPES = (Float64, Float32, Int64, Int32)
 
 function get_array_types()
@@ -15,76 +39,109 @@ function get_array_types()
     end
 end
 
+# The array types that can stand in for `ArrayType` in arguments which don't accept it,
+# e.g. a matrix argument of a kernel which also takes vectors, in order of preference.
+function array_family(ArrayType)
+    ArrayType <: Array && return (ArrayType, Vector, Matrix)
+    return (ArrayType,)
+end
+
 # Argument types of the (first) method of `func`, handling `where` clauses
 function method_argtypes(func)
     method_sig = methods(func)[1].sig
     return [Base.rewrap_unionall(t, method_sig) for t in Base.unwrap_unionall(method_sig).parameters[2:end]]
 end
 
-#Check if the function is compatible with the array type
-function is_array_type_compatible(func, ArrayType)
-    argtypes = method_argtypes(func)
-    for argtype in argtypes
-        if (argtype <: AbstractArray) && !(ArrayType <: argtype)
-            return false
-        end
+# The concrete type of an array argument declared as `argtype`: `ArrayType`, or another
+# type of its family when `argtype` has a different number of dimensions, with element
+# type `T`, or `Int` for index arrays (e.g. `::AbstractVector{<:Int}`). `nothing` if no
+# such type is accepted.
+function array_argument_type(argtype, T, ArrayType)
+    for A in array_family(ArrayType), E in (T, Int)
+        A{E} <: argtype && return A{E}
     end
-    return true
+    return nothing
 end
 
-# `Base.Experimental.Const` is only defined for `Array`, skip `_const` variants for
-# all other array types (e.g. `Memory`)
-function should_skip_test(func_name::String, ArrayType)
-    return contains(func_name, "_const") && !(ArrayType <: Array)
-end
+"""
+    get_type_signature(func, T, ArrayType)
 
-
-function get_all_functions(mod::Module)
-    name = names(mod, all=true)
-    return filter(x->x isa Function, map(x->getglobal(mod, x), name))[3:end]
-end
-# Simple type signature function
+The argument types to compile `func` for, with element type `T` and arrays of type
+`ArrayType` (or of its family, see `array_family`), or `nothing` if `func` takes no
+argument of type `ArrayType`, or has an argument which can't be given a concrete type.
+"""
 function get_type_signature(func, T, ArrayType)
-    argtypes = method_argtypes(func)
-    concrete_types = []
-    for argtype in argtypes
-        if !(argtype <: AbstractArray) && isconcretetype(argtype)
+    concrete_types = Type[]
+    for argtype in method_argtypes(func)
+        if argtype <: AbstractArray
+            type = array_argument_type(argtype, T, ArrayType)
+            type === nothing && return nothing
+            push!(concrete_types, type)
+        elseif isconcretetype(argtype)
             #scalar
             push!(concrete_types, argtype)
-        elseif !(argtype <: AbstractArray) && T <: argtype
+        elseif T <: argtype
             # abstract scalar (e.g. `::Number`): use the element type
             push!(concrete_types, T)
-        elseif argtype <: AbstractArray && ArrayType <: argtype
-            push!(concrete_types, ArrayType{T})
         else
-            error("Unsupported type: $argtype for function $func with element type $T and array type $ArrayType")
+            return nothing
         end
     end
+    # Arguments of other types of the family are only there to go with `ArrayType`
+    any(t -> t <: ArrayType, concrete_types) || return nothing
     return Tuple(concrete_types)
 end
 
-function get_llvm_for_function(func, T, ArrayType)
-    is_array_type_compatible(func, ArrayType) || return nothing
-    type_sig = get_type_signature(func, T, ArrayType)
+# The array types of a signature, for reports, e.g. "Vector{Float64}, Matrix{Float64}"
+array_types_label(type_sig) = join(unique(string(t) for t in type_sig if t <: AbstractArray), ", ")
+
+# `Base.Experimental.Const` is only defined for `Array`, skip `_const` variants for
+# all other array types (e.g. `Memory`)
+function should_skip_test(func_name::String, type_sig)
+    return contains(func_name, "_const") && !all(t -> !(t <: AbstractArray) || t <: Array, type_sig)
+end
+
+"""
+    get_test_signatures(func, T)
+
+The distinct signatures to test `func` with, for element type `T`, one per array type of
+`get_array_types()` that `func` accepts (a kernel taking both vectors and matrices gets
+the same signature for `Vector` and `Matrix`, and is tested once).
+"""
+function get_test_signatures(func, T)
+    signatures = []
+    for ArrayType in get_array_types()
+        type_sig = get_type_signature(func, T, ArrayType)
+        (type_sig === nothing || type_sig in signatures) && continue
+        should_skip_test(string(func), type_sig) && continue
+        push!(signatures, type_sig)
+    end
+    return signatures
+end
+
+# The kernels of `mod`: all its functions but `eval` and `include`
+function get_all_functions(mod::Module)
+    functions = filter(x -> x isa Function, map(x -> getglobal(mod, x), names(mod, all=true)))
+    return filter(f -> !(nameof(f) in (:eval, :include)), functions)
+end
+
+function get_llvm_for_function(func, type_sig)
     io = IOBuffer()
     code_llvm(io, func, type_sig, raw=true, dump_module=true)
     code = String(take!(io))
     return code
 end
 
-function build_args_for_function(func, T, ArrayType)
-    is_array_type_compatible(func, ArrayType) || return nothing
-    type_sig = get_type_signature(func, T, ArrayType)
-    vector_size = DEFAULT_VECTOR_SIZE
-    matrix_size = DEFAULT_MATRIX_SIZE
+# Arguments of types `type_sig` for `func`. Arrays are filled with ones, which are also
+# valid indices for the index arrays of the kernels (e.g. `b[ip[i]]`).
+function build_args_for_function(func, type_sig)
+    sizes = Iterators.Stateful(get(SMOKE_ARRAY_SIZES, kernel_name(func), ()))
     args = []
     for type in type_sig
         if type <: AbstractArray
-            if type <: AbstractMatrix
-                push!(args, fill!(ArrayType{T}(undef, DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE), one(T)))
-            else
-                push!(args, fill!(ArrayType{T}(undef, DEFAULT_VECTOR_SIZE), one(T)))
-            end
+            default_size = type <: AbstractMatrix ? (DEFAULT_MATRIX_SIZE, DEFAULT_MATRIX_SIZE) : (DEFAULT_VECTOR_SIZE,)
+            dims = something(iterate(sizes), (default_size,))[1]
+            push!(args, fill!(type(undef, dims...), one(eltype(type))))
         else
             if type <: Int
                 push!(args, rand(1:3))
@@ -97,8 +154,8 @@ function build_args_for_function(func, T, ArrayType)
 end
 
 #this doesn't test if the function does what it's supposed to do, just that it runs
-function test_function(func, T, ArrayType)
-    args = build_args_for_function(func, T, ArrayType)
+function test_function(func, type_sig)
+    args = build_args_for_function(func, type_sig)
     func(args...)
 end
 
@@ -192,17 +249,25 @@ end
 # Smoke test for all functions
 function run_smoke_tests()
     functions = get_all_functions(Functions)
+    failures = String[]
     for func in functions
         for T in ELEMENT_TYPES
-            for ArrayType in get_array_types()
-                if should_skip_test(string(func), ArrayType) || is_array_type_compatible(func, ArrayType) == false
-                    continue
+            T <: Integer && kernel_name(func) in FLOAT_ONLY_KERNELS && continue
+            for type_sig in get_test_signatures(func, T)
+                label = "$func($(array_types_label(type_sig)))"
+                try
+                    test_function(func, type_sig)
+                    println("$label: PASS")
+                catch e
+                    println("$label: FAIL - ", sprint(showerror, e))
+                    push!(failures, label)
                 end
-                test_function(func, T, ArrayType)
-                println("$func($T, $ArrayType): PASS")
             end
         end
     end
+    println("\n$(length(failures)) failures", isempty(failures) ? "" : ":")
+    foreach(println, failures)
+    return isempty(failures)
 end
 
 function run_correctness_tests()
@@ -231,7 +296,6 @@ function analyze_vectorization()
 
         functions = get_all_functions(Functions)
         element_types = ELEMENT_TYPES
-        array_types = get_array_types()
 
         total_tests = 0
         vectorized_count = 0
@@ -239,30 +303,27 @@ function analyze_vectorization()
         for func in functions
 
             for T in element_types
-                for ArrayType in array_types
-                    if should_skip_test(string(func), ArrayType) || is_array_type_compatible(func, ArrayType) == false
-                        continue
-                    end
+                for type_sig in get_test_signatures(func, T)
                     total_tests += 1
+                    array_types_str = array_types_label(type_sig)
 
                     try
-                        llvm_ir = get_llvm_for_function(func, T, ArrayType)
+                        llvm_ir = get_llvm_for_function(func, type_sig)
                         vectorized = is_vectorized(llvm_ir)
 
                         if vectorized
                             vectorized_count += 1
                         end
 
-                        array_type_str = string(ArrayType)
                         status = vectorized ? "YES" : "NO"
                         func_name_padded = rpad(string(func), 25)
 
-                        println(file, "$func_name_padded\t$T\t\t$array_type_str{$T}\t$status")
-                        println("$func($T, $array_type_str): $status")
+                        println(file, "$func_name_padded\t$T\t\t$array_types_str\t$status")
+                        println("$func($T, $array_types_str): $status")
 
                     catch e
-                        println(file, "$func\t\t$T\t\t$ArrayType{$T}\tERROR: $e")
-                        println("$func($T, $ArrayType): ERROR - $e")
+                        println(file, "$func\t\t$T\t\t$array_types_str\tERROR: $e")
+                        println("$func($T, $array_types_str): ERROR - $e")
                     end
                 end
             end
@@ -298,7 +359,7 @@ if !isinteractive()
     if "--vectorize" in ARGS
         analyze_vectorization()
     elseif "--smoke" in ARGS
-        run_smoke_tests()
+        run_smoke_tests() || exit(1)
     elseif "--correctness" in ARGS
         run_correctness_tests()
     end
